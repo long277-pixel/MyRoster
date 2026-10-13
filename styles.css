@@ -34,6 +34,37 @@ body {
 
 .app-header {
   padding: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.header-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--card-alt);
+  border-color: var(--accent);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .app-header h1 {
@@ -65,6 +96,36 @@ body {
 
 .settings-panel {
   text-align: center;
+  width: calc(100% - 24px);
+  max-width: 400px;
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+.settings-panel::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.settings-heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+#settingsClose {
+  font-size: 1.5rem;
 }
 
 .panel-toggle,
@@ -86,7 +147,7 @@ body {
 
 .panel-toggle .collapse-indicator {
   position: absolute;
-  right: 0;
+  right: 12px;
   top: 50%;
   transform: translateY(-50%);
 }
@@ -99,7 +160,7 @@ body {
 .week-toggle .collapse-indicator {
   position: absolute;
   top: 0;
-  right: 0;
+  right: 12px;
 }
 
 .collapse-indicator {

@@ -1874,7 +1874,7 @@ const defaultState = {
     settingsCollapsed: true,
     weeklyEntriesCollapsed: true,
     periodSummariesCollapsed: true,
-    summaryCollapsed: true,
+    summaryCollapsed: false,
     leaveTrackerCollapsed: true,
     leavePeriodMode: 'calendar',
     rolling12WeekSummaryEnabled: false,
@@ -1933,7 +1933,7 @@ function applyCollapsedDefaults(nextState) {
   nextState.settings.settingsCollapsed = true;
   nextState.settings.weeklyEntriesCollapsed = true;
   nextState.settings.periodSummariesCollapsed = true;
-  nextState.settings.summaryCollapsed = true;
+  nextState.settings.summaryCollapsed = false;
   nextState.settings.leaveTrackerCollapsed = true;
   nextState.settings.leavePeriodMode = nextState.settings.leavePeriodMode === 'rolling' ? 'rolling' : 'calendar';
   nextState.settings.rolling12WeekSummaryEnabled = Boolean(nextState.settings.rolling12WeekSummaryEnabled);
@@ -2625,14 +2625,16 @@ function weekHasEnteredData(week) {
 }
 
 function renderSettings() {
-  const settingsBody = document.getElementById('settingsBody');
+  const settingsDialog = document.getElementById('settingsDialog');
   const settingsToggle = document.getElementById('settingsToggle');
-  const settingsCollapseIndicator = document.getElementById('settingsCollapseIndicator');
 
-  settingsBody?.classList.toggle('hidden', state.settings.settingsCollapsed);
   settingsToggle?.setAttribute('aria-expanded', String(!state.settings.settingsCollapsed));
-  if (settingsCollapseIndicator) {
-    settingsCollapseIndicator.textContent = state.settings.settingsCollapsed ? '[+]' : '[-]';
+  if (settingsDialog) {
+    if (state.settings.settingsCollapsed && settingsDialog.open) {
+      settingsDialog.close();
+    } else if (!state.settings.settingsCollapsed && !settingsDialog.open) {
+      settingsDialog.showModal();
+    }
   }
 
   document.getElementById('cycleStartDate').value = state.settings.cycleStartDate;
@@ -3120,6 +3122,12 @@ document.getElementById('manualRosterOnlyModeToggle')?.addEventListener('change'
 });
 
 document.getElementById('settingsToggle')?.addEventListener('click', handleSettingsToggle);
+document.getElementById('settingsClose')?.addEventListener('click', handleSettingsToggle);
+document.getElementById('settingsDialog')?.addEventListener('close', () => {
+  state.settings.settingsCollapsed = true;
+  document.getElementById('settingsToggle')?.setAttribute('aria-expanded', 'false');
+  saveState();
+});
 document.getElementById('summaryToggle')?.addEventListener('click', handleSummaryToggle);
 document.getElementById('weeklyEntriesToggle')?.addEventListener('click', handleWeeklyEntriesToggle);
 document.getElementById('periodSummariesToggle')?.addEventListener('click', handlePeriodSummariesToggle);
