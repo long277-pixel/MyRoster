@@ -2734,6 +2734,7 @@ function renderWeeks() {
                 data-start-date="${week.startDate}"
                 placeholder="Search boat or line..."
                 aria-label="Search roster line"
+                enterkeyhint="search"
               />
               <select data-field="rosterLine" data-start-date="${week.startDate}">
                 ${buildRosterOptionsMarkup(rosterOptions, rosterLineValue)}
@@ -2788,6 +2789,12 @@ function renderWeeks() {
 
   container.querySelectorAll('[data-action="rosterLineSearch"]').forEach(el => {
     el.addEventListener('input', handleRosterLineSearch);
+    el.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        openRosterSearchResults(event.target);
+      }
+    });
   });
 
   container.querySelectorAll('input[data-field], select[data-field]').forEach(el => {
@@ -2932,6 +2939,23 @@ function handleRosterLineSearch(event) {
   } catch {
     // Ignore malformed cached options and leave current select list unchanged.
   }
+}
+
+function openRosterSearchResults(searchInput) {
+  const select = searchInput.closest('.roster-line-picker')?.querySelector('select[data-field="rosterLine"]');
+  if (!select) return;
+  handleRosterLineSearch({ target: searchInput });
+  if (!searchInput.value.trim()) {
+    select.removeAttribute('size');
+    return;
+  }
+  select.size = Math.min(Math.max(select.options.length, 2), 6);
+  if (!select.dataset.searchBound) {
+    select.dataset.searchBound = '1';
+    select.addEventListener('change', () => select.removeAttribute('size'));
+    select.addEventListener('blur', () => select.removeAttribute('size'));
+  }
+  select.focus();
 }
 
 function renderPeriodSummaries() {
