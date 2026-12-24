@@ -2158,22 +2158,16 @@ function computeTimelineSummary(visibleWeeks) {
   };
 }
 
-function getRosterLineOptions() {
+function getRosterLineOptions(weekStartDate) {
   const options = [];
-  const defaults = getDefaultRosterTemplates();
-  const allTemplates = {
-    ...defaults,
-    ...(state.rosterTemplates || {})
-  };
-
-  Object.keys(allTemplates).forEach(familyKey => {
+  Object.entries(getRosterTemplatesForWeek(weekStartDate)).forEach(([familyKey, template]) => {
     const family = normalizeRosterFamily(familyKey);
-    const lines = allTemplates[familyKey]?.lines || {};
+    const lines = template?.lines || {};
     Object.keys(lines).forEach(line => {
       options.push({
         family,
         line,
-        label: formatRosterLineLabel(family, line),
+        label: formatRosterLineLabel(family, line, template),
         value: encodeTemplateRosterValue(family, line)
       });
     });
@@ -2212,7 +2206,7 @@ function escapeHtml(value) {
 
 function buildRosterOptionsMarkup(options, selectedValue) {
   return options
-    .map(option => `<option value="${escapeHtml(option.value)}" ${option.value === selectedValue ? 'selected' : ''}>${escapeHtml(option.label)}</option>`)
+    .map(option => `<option value="${escapeHtml(option.value)}" ${option.value === selectedValue ? 'selected' : ''} ${option.disabled ? 'disabled' : ''}>${escapeHtml(option.label)}</option>`)
     .join('');
 }
 
@@ -2228,30 +2222,41 @@ function filterRosterOptions(options, query, selectedValue) {
   return filtered;
 }
 
-function getRosterTemplateForFamily(family) {
-  const defaults = getDefaultRosterTemplates();
+function getRosterTemplatesForWeek(weekStartDate) {
+  const legacyTemplates = state.rosterTemplates || getDefaultRosterTemplates();
+  if (!weekStartDate || weekStartDate < EFFECTIVE_ROSTER_DATA.effectiveFrom) return legacyTemplates;
+  return { ...legacyTemplates, ...EFFECTIVE_ROSTER_DATA.templates };
+}
+
+function getRosterTemplateForFamily(family, weekStartDate) {
   const normalizedFamily = normalizeRosterFamily(family);
   if (!normalizedFamily) return null;
 
-  const allTemplates = {
-    ...defaults,
-    ...(state.rosterTemplates || {})
-  };
-
-  const matchedKey = Object.keys(allTemplates).find(key => normalizeRosterFamily(key) === normalizedFamily);
-  return matchedKey ? allTemplates[matchedKey] : null;
+  const official = EFFECTIVE_ROSTER_DATA.templates;
+  if (weekStartDate >= EFFECTIVE_ROSTER_DATA.effectiveFrom && Object.hasOwn(official, normalizedFamily)) {
+    return official[normalizedFamily];
+  }
+  const templates = getRosterTemplatesForWeek();
+  return Object.hasOwn(templates, normalizedFamily) ? templates[normalizedFamily] : null;
 }
 
-function isTemplateRosterLine(rosterFamily, rosterLine) {
+function hasRosterTemplateLine(template, rosterLine) {
   const line = String(rosterLine || '').trim();
-  if (!line) return false;
-  const template = getRosterTemplateForFamily(rosterFamily);
-  return Boolean(template?.lines && Object.prototype.hasOwnProperty.call(template.lines, line));
+  return Boolean(line && template?.lines && Object.prototype.hasOwnProperty.call(template.lines, line));
+}
+
+function getSavedRosterLineTemplate(family, line, weekStartDate) {
+  if (!line) return null;
+  const active = getRosterTemplateForFamily(family, weekStartDate);
+  if (hasRosterTemplateLine(active, line)) return active;
+  if (weekStartDate < EFFECTIVE_ROSTER_DATA.effectiveFrom) return null;
+  const legacy = getRosterTemplateForFamily(family);
+  return hasRosterTemplateLine(legacy, line) ? legacy : null;
 }
 
 function getRosterWeekTemplate(family, rosterLine, weekStartDate) {
-  const template = getRosterTemplateForFamily(family);
-  if (!template || !rosterLine) return null;
+  const template = getRosterTemplateForFamily(family, weekStartDate);
+  if (!hasRosterTemplateLine(template, rosterLine)) return null;
 
   const lineTemplate = template.lines?.[rosterLine];
   if (!Array.isArray(lineTemplate) || !lineTemplate.length) return null;
@@ -2310,13 +2315,13 @@ function formatRosterLineDesignator(boatName, rosterLine) {
   return prefix ? `${prefix}${line}` : line;
 }
 
-function formatRosterLineLabel(rosterFamily, rosterLine) {
+function formatRosterLineLabel(rosterFamily, rosterLine, template) {
   const family = normalizeRosterFamily(rosterFamily);
   const line = (rosterLine || '').trim();
   if (!line) return '';
-  if (!isTemplateRosterLine(family, line)) return line;
+  if (!hasRosterTemplateLine(template, line)) return line;
 
-  const displayFamily = toDisplayRosterFamily(family);
+  const displayFamily = toDisplayRosterFamily(template.displayFamily || family);
   if (!displayFamily) return line;
 
   const familyParts = displayFamily
@@ -2347,30 +2352,17 @@ function formatRosterLineLabel(rosterFamily, rosterLine) {
   return `${boatName} ${displayLine}${roleSuffix}`;
 }
 
-function isKnownTemplateLine(rosterLine) {
-  const line = String(rosterLine || '').trim();
-  if (!line) return false;
-
-  const defaults = getDefaultRosterTemplates();
-  const allTemplates = {
-    ...defaults,
-    ...(state.rosterTemplates || {})
-  };
-
-  return Object.keys(allTemplates).some(family => isTemplateRosterLine(family, line));
-}
-
-function isManualRosterLine(rosterLine) {
-  const line = typeof rosterLine === 'string' ? rosterLine.trim() : '';
-  return Boolean(line) && !isKnownTemplateLine(line);
+function isManualRosterLine(week) {
+  const line = typeof week?.rosterLine === 'string' ? week.rosterLine.trim() : '';
+  return Boolean(line)
+    && !hasRosterTemplateLine(getRosterTemplateForFamily(week.rosterFamily, week.startDate), line)
+    && !Object.values(getRosterTemplatesForWeek()).some(template => hasRosterTemplateLine(template, line));
 }
 
 function deleteManualRosterLine(lineToDelete) {
-  if (!isManualRosterLine(lineToDelete)) return;
-
   const weekMap = getWeeksMap();
   weekMap.forEach((week, startDate) => {
-    if ((week.rosterLine || '').trim() === lineToDelete) {
+    if (isManualRosterLine(week) && week.rosterLine.trim() === lineToDelete) {
       weekMap.set(startDate, normalizeWeek({
         ...week,
         rosterLine: '',
@@ -2655,7 +2647,8 @@ function renderWeeks() {
   const displayedWindowOffset = diffWeeks(currentCycleStartDate, state.timeline.windowStartDate);
   const navPosition = displayedWindowOffset < 0 ? 'previous' : displayedWindowOffset > 0 ? 'next' : 'current';
   const manualRosterOnlyMode = Boolean(state.settings.manualRosterOnlyMode);
-  const templateRosterOptions = manualRosterOnlyMode ? [] : getRosterLineOptions();
+  const legacyRosterOptions = manualRosterOnlyMode ? [] : getRosterLineOptions();
+  const effectiveRosterOptions = manualRosterOnlyMode ? [] : getRosterLineOptions(EFFECTIVE_ROSTER_DATA.effectiveFrom);
 
   const toolbar = document.createElement('div');
   toolbar.className = 'weeks-toolbar';
@@ -2670,33 +2663,42 @@ function renderWeeks() {
     const summaryHours = week.hoursWorked || '—';
     const summaryDays = week.daysWorked !== '' ? week.daysWorked : '—';
     const summaryWeekend = week.weekendWorked === true ? 'Yes' : week.weekendWorked === false ? 'No' : 'Not set';
+    const selectedTemplate = getSavedRosterLineTemplate(week.rosterFamily, week.rosterLine, week.startDate);
     const summaryRoster = week.rosterLine
-      ? formatRosterLineLabel(week.rosterFamily, week.rosterLine)
+      ? formatRosterLineLabel(week.rosterFamily, week.rosterLine, selectedTemplate)
       : 'Not set';
     const summaryStartDate = formatDisplayDate(week.startDate);
     const rosterLineValue = manualRosterOnlyMode
       ? (week.rosterLine || CUSTOM_ROSTER_LINE_VALUE)
-      : isTemplateRosterLine(week.rosterFamily, week.rosterLine)
+      : selectedTemplate
         ? encodeTemplateRosterValue(week.rosterFamily, week.rosterLine)
         : (week.rosterLine || CUSTOM_ROSTER_LINE_VALUE);
-    const canDeleteManualLine = isManualRosterLine(week.rosterLine);
+    const canDeleteManualLine = isManualRosterLine(week);
     const manualOptions = new Set(
       Object.values(state.timeline.weeksByStart || {})
-        .map(item => (typeof item?.rosterLine === 'string' ? item.rosterLine.trim() : ''))
-        .filter(line => line && isManualRosterLine(line))
+        .filter(isManualRosterLine)
+        .map(item => item.rosterLine.trim())
     );
-    if (isManualRosterLine(week.rosterLine)) {
+    if (canDeleteManualLine) {
       manualOptions.add(week.rosterLine.trim());
     }
     if (manualRosterOnlyMode && week.rosterLine && !manualOptions.has(week.rosterLine.trim())) {
       manualOptions.add(week.rosterLine.trim());
     }
     const manualRosterOptions = [...manualOptions].sort((left, right) => left.localeCompare(right));
+    const templateRosterOptions = week.startDate < EFFECTIVE_ROSTER_DATA.effectiveFrom
+      ? legacyRosterOptions
+      : effectiveRosterOptions;
+    const unavailableSavedSelection = !manualRosterOnlyMode && selectedTemplate
+      && !templateRosterOptions.some(option => option.value === rosterLineValue);
     const rosterOptions = [
       {
         value: CUSTOM_ROSTER_LINE_VALUE,
         label: 'Select Roster'
       },
+      ...(unavailableSavedSelection
+        ? [{ value: rosterLineValue, label: `${summaryRoster} (not available this week)`, disabled: true }]
+        : []),
       ...templateRosterOptions,
       ...manualRosterOptions.map(line => ({
         value: line,
@@ -2866,6 +2868,11 @@ function handleWeekChange(event) {
 
     const parsedTemplateValue = manualRosterOnlyMode ? null : decodeTemplateRosterValue(value);
     if (parsedTemplateValue) {
+      if (!getRosterWeekTemplate(parsedTemplateValue.family, parsedTemplateValue.line, startDate)) {
+        console.warn('Roster line is not available for the selected week.');
+        render();
+        return;
+      }
       week.rosterFamily = parsedTemplateValue.family;
       week.rosterLine = parsedTemplateValue.line;
       week.manualRosterText = '';
@@ -2895,7 +2902,7 @@ function handleManualRosterLineDelete(event) {
   const weekMap = getWeeksMap();
   const week = weekMap.get(startDate);
   const lineToDelete = (week?.rosterLine || '').trim();
-  if (!isManualRosterLine(lineToDelete)) return;
+  if (!isManualRosterLine(week)) return;
 
   const confirmed = window.confirm(`Delete manual roster line "${lineToDelete}" from all weeks?`);
   if (!confirmed) return;
