@@ -129,3 +129,33 @@ test('deleting an older manual entry never clears a new official line with the s
   assert.equal(app.read(`getWeeksMap().get('${before}').rosterLine`), '');
   assert.equal(app.read(`getWeeksMap().get('${after}').rosterLine`), 'JN1.1');
 });
+
+test('Clear resets only the chosen saved week to new-week defaults and survives backup restore', () => {
+  const app = openApp({
+    timeline: {
+      weeksByStart: {
+        [before]: { startDate: before, rosterFamily: 'JOHN NUTT', rosterLine: 'Custom watch', ...week('40:00', 4, true) },
+        [after]: { startDate: after, rosterFamily: 'ALEXANDER', rosterLine: '1.1', ...week('47:45', 5, true) }
+      }
+    }
+  });
+  const clear = date => app.run(`handleWeekChange({target:{dataset:{startDate:'${date}',field:'rosterLine'},value:CLEAR_WEEK_VALUE}})`);
+  const blank = date => ({ ...app.read(`createWeek('${date}')`), collapsed: app.read(`getWeeksMap().get('${date}').collapsed`) });
+
+  app.run(`{ const map = getWeeksMap(); map.set('${after}', { ...map.get('${after}'), collapsed: false }); setWeeksMap(map); }`);
+  clear(after);
+  assert.deepEqual(app.read(`getWeeksMap().get('${after}')`), blank(after));
+  assert.equal(app.read(`getWeeksMap().get('${after}').collapsed`), false);
+  assert.equal(app.read(`getWeeksMap().get('${before}').rosterLine`), 'Custom watch');
+  assert.equal(app.read(`getWeeksMap().get('${before}').hoursWorked`), '40:00');
+  assert.deepEqual(JSON.parse(app.saved()).timeline.weeksByStart[after], blank(after));
+
+  const backup = app.saved();
+  app.restore(JSON.stringify({ schemaVersion: 1, state: JSON.parse(backup) }));
+  assert.deepEqual(app.read(`getWeeksMap().get('${after}')`), blank(after));
+
+  clear(before);
+  assert.deepEqual(app.read(`getWeeksMap().get('${before}')`), blank(before));
+  app.run(`handleWeekBlur({target:{dataset:{startDate:'${before}',field:'manualRosterText'},value:'New watch'}})`);
+  assert.equal(app.read(`getWeeksMap().get('${before}').rosterLine`), 'New watch');
+});

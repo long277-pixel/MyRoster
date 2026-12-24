@@ -3,6 +3,7 @@ const WEEKS_IN_VIEW = 12;
 const WEEKS_PER_PERIOD = 4;
 const PERIODS_IN_VIEW = WEEKS_IN_VIEW / WEEKS_PER_PERIOD;
 const CUSTOM_ROSTER_LINE_VALUE = '__custom_roster_line__';
+const CLEAR_WEEK_VALUE = '__clear_week__';
 const TEMPLATE_ROSTER_VALUE_PREFIX = '__template_roster__::';
 const DEFAULT_ROSTER_FAMILY = 'ALEXANDER';
 
@@ -2206,7 +2207,7 @@ function escapeHtml(value) {
 
 function buildRosterOptionsMarkup(options, selectedValue) {
   return options
-    .map(option => `<option value="${escapeHtml(option.value)}" ${option.value === selectedValue ? 'selected' : ''} ${option.disabled ? 'disabled' : ''}>${escapeHtml(option.label)}</option>`)
+    .map(option => `<option value="${escapeHtml(option.value)}" ${option.value === selectedValue ? 'selected' : ''} ${option.disabled ? 'disabled' : ''} ${option.hidden ? 'hidden' : ''}>${escapeHtml(option.label)}</option>`)
     .join('');
 }
 
@@ -2694,7 +2695,13 @@ function renderWeeks() {
     const rosterOptions = [
       {
         value: CUSTOM_ROSTER_LINE_VALUE,
-        label: 'Select Roster'
+        label: 'Clear',
+        disabled: true,
+        hidden: true
+      },
+      {
+        value: CLEAR_WEEK_VALUE,
+        label: 'Clear'
       },
       ...(unavailableSavedSelection
         ? [{ value: rosterLineValue, label: `${summaryRoster} (not available this week)`, disabled: true }]
@@ -2857,10 +2864,8 @@ function handleWeekChange(event) {
     const weekMap = getWeeksMap();
     const week = weekMap.get(startDate) || createWeek(startDate);
 
-    if (value === CUSTOM_ROSTER_LINE_VALUE) {
-      week.rosterLine = '';
-      week.manualRosterText = '';
-      weekMap.set(startDate, normalizeWeek(week));
+    if (value === CLEAR_WEEK_VALUE) {
+      weekMap.set(startDate, createWeek(startDate, { collapsed: week.collapsed }));
       setWeeksMap(weekMap);
       render();
       return;
