@@ -2788,11 +2788,11 @@ function renderWeeks() {
   });
 
   container.querySelectorAll('[data-action="rosterLineSearch"]').forEach(el => {
-    el.addEventListener('input', handleRosterLineSearch);
+    el.addEventListener('input', event => openRosterSearchResults(event.target, false));
     el.addEventListener('keydown', event => {
       if (event.key === 'Enter') {
         event.preventDefault();
-        openRosterSearchResults(event.target);
+        openRosterSearchResults(event.target, true);
       }
     });
   });
@@ -2941,7 +2941,7 @@ function handleRosterLineSearch(event) {
   }
 }
 
-function openRosterSearchResults(searchInput) {
+function openRosterSearchResults(searchInput, focusSelect = true) {
   const select = searchInput.closest('.roster-line-picker')?.querySelector('select[data-field="rosterLine"]');
   if (!select) return;
   handleRosterLineSearch({ target: searchInput });
@@ -2955,7 +2955,7 @@ function openRosterSearchResults(searchInput) {
     select.addEventListener('change', () => select.removeAttribute('size'));
     select.addEventListener('blur', () => select.removeAttribute('size'));
   }
-  select.focus();
+  if (focusSelect) select.focus();
 }
 
 function renderPeriodSummaries() {
