@@ -2695,14 +2695,13 @@ function renderWeeks() {
     const rosterOptions = [
       {
         value: CUSTOM_ROSTER_LINE_VALUE,
-        label: 'Clear',
+        label: 'Select Roster',
         disabled: true,
         hidden: true
       },
-      {
-        value: CLEAR_WEEK_VALUE,
-        label: 'Clear'
-      },
+      ...(week.rosterLine
+        ? [{ value: CLEAR_WEEK_VALUE, label: 'Clear' }]
+        : []),
       ...(unavailableSavedSelection
         ? [{ value: rosterLineValue, label: `${summaryRoster} (not available this week)`, disabled: true }]
         : []),
