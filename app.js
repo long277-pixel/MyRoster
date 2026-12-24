@@ -1879,7 +1879,8 @@ const defaultState = {
     leaveTrackerCollapsed: true,
     leavePeriodMode: 'calendar',
     rolling12WeekSummaryEnabled: false,
-    manualRosterOnlyMode: false
+    manualRosterOnlyMode: false,
+    theme: 'dark'
   },
   rosterTemplates: getDefaultRosterTemplates(),
   timeline: {
@@ -1939,6 +1940,7 @@ function applyCollapsedDefaults(nextState) {
   nextState.settings.leavePeriodMode = nextState.settings.leavePeriodMode === 'rolling' ? 'rolling' : 'calendar';
   nextState.settings.rolling12WeekSummaryEnabled = Boolean(nextState.settings.rolling12WeekSummaryEnabled);
   nextState.settings.manualRosterOnlyMode = Boolean(nextState.settings.manualRosterOnlyMode);
+  nextState.settings.theme = nextState.settings.theme === 'light' ? 'light' : 'dark';
 
   const weeksByStart = nextState.timeline?.weeksByStart || {};
   const weekMap = getWeekMap(Object.values(weeksByStart));
@@ -1999,6 +2001,7 @@ function mergeState(parsed) {
     merged.settings.manualRosterOnlyMode = Object.prototype.hasOwnProperty.call(parsed.settings, 'manualRosterOnlyMode')
       ? Boolean(parsed.settings.manualRosterOnlyMode)
       : merged.settings.manualRosterOnlyMode;
+    merged.settings.theme = parsed.settings.theme === 'light' ? 'light' : 'dark';
   }
 
   if (parsed.rosterTemplates && typeof parsed.rosterTemplates === 'object') {
@@ -2617,6 +2620,12 @@ function weekHasEnteredData(week) {
   return week.weekendWorked !== null;
 }
 
+function applyTheme() {
+  const theme = state.settings.theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#2e7d46' : '#16331b');
+}
+
 function renderSettings() {
   const settingsDialog = document.getElementById('settingsDialog');
   const settingsToggle = document.getElementById('settingsToggle');
@@ -2633,6 +2642,11 @@ function renderSettings() {
   document.getElementById('cycleStartDate').value = state.settings.cycleStartDate;
   document.getElementById('weeklyHoursBaseline').value = state.settings.weeklyHoursBaseline;
   document.getElementById('daysBaselinePerPeriod').value = state.settings.daysBaselinePerPeriod;
+  applyTheme();
+  const themeSelect = document.getElementById('themeSelect');
+  if (themeSelect) {
+    themeSelect.value = state.settings.theme;
+  }
   const manualRosterOnlyModeToggle = document.getElementById('manualRosterOnlyModeToggle');
   if (manualRosterOnlyModeToggle) {
     manualRosterOnlyModeToggle.checked = Boolean(state.settings.manualRosterOnlyMode);
@@ -3148,6 +3162,11 @@ document.getElementById('weeklyHoursBaseline').addEventListener('input', e => {
 
 document.getElementById('daysBaselinePerPeriod').addEventListener('input', e => {
   state.settings.daysBaselinePerPeriod = Number(e.target.value) || 0;
+  render();
+});
+
+document.getElementById('themeSelect')?.addEventListener('change', e => {
+  state.settings.theme = e.target.value === 'light' ? 'light' : 'dark';
   render();
 });
 
